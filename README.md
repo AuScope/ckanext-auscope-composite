@@ -1,34 +1,112 @@
 # ckanext-auscope-composite
 
-`ckanext-auscope-composite` provides the shared validation engine for AuScope
-structured repeating fields. Phase 1 deliberately contains no templates,
-JavaScript, CSS, search projections or repository business rules.
+`ckanext-auscope-composite` provides JSON-backed structured repeating fields for
+AuScope CKAN repositories. It combines a pure validation engine with namespaced
+Scheming form/display snippets, an instance-scoped CKAN JavaScript module and
+responsive CSS. It has no dependency on `ckanext-auscope-core`.
 
-The extension targets CKAN 2.12.1. Compatibility is claimed only after the CKAN
-integration suite has passed against that exact version.
+The primary target is CKAN 2.12.1. Compatibility with another CKAN version is not
+claimed until the integration suite passes against that exact version.
 
-## Public validation API
+## Installation
 
-The framework-independent API is
+Install this package and a reviewed CKAN-compatible version of
+`ckanext-scheming`, then add the plugins and preset resources to the CKAN config:
+
+```ini
+ckan.plugins = ... auscope_composite scheming_datasets
+scheming.presets =
+    ckanext.scheming:presets.json
+    ckanext.auscope_composite:presets.json
+```
+
+Keep consumer schemas in their consumer extensions. A complete standalone example
+is packaged at
+`ckanext.auscope_composite:examples/composite_schema.yaml`; configure it only for
+development or adapt its field definition into a consumer schema.
+
+The plugin registers only `IConfigurer`, `IValidators` and `ITemplateHelpers`. It
+does not override CKAN actions, authorisation, indexing or routes. Form and display
+snippets load the `auscope_composite` Webassets bundles only when used.
+
+## Composite field definition
+
+```yaml
+- field_name: author
+  label: Authors
+  row_label: Author
+  preset: composite_repeating
+  required: true
+  form_blanks: 1
+  collapsible: true
+  subfields:
+    - field_name: author_name
+      label: Name
+      required: true
+      validators: strip_value
+    - field_name: author_identifier
+      label: Identifier
+      form_input_type: url
+      display_snippet: URL
+      validators: ignore_missing url_validator
+    - field_name: author_identifier_type
+      label: Identifier type
+      choices:
+        - value: ORCID
+          label: ORCID
+        - value: ROR
+          label: ROR
+    - field_name: author_email
+      label: Email
+      form_input_type: email
+  composite_rules:
+    - when_present: author_identifier
+      require: [author_identifier_type]
+```
+
+The preset supplies the canonical namespaced form/display snippets and
+`composite_repeating_validator`. Existing Data, Sample and PIDINST definitions that
+explicitly use `composite_repeating_field.html` remain supported by a thin
+compatibility alias. The original top-level `composite_repeating.html` form and
+display names are also aliases.
+
+Supported presentation keys include:
+
+- `row_label`: singular label used in row headings and buttons;
+- `form_blanks`: initial row count (`0` is valid for optional fields);
+- `collapsible`: set `false` for permanently expanded rows;
+- `collapsed`: set `true` for initially collapsed row content;
+- `form_input_type`: an HTML input type such as `url` or `email`;
+- `choices`, `form_include_blank_choice` and `multiple`;
+- `preset: multiple_checkbox` for list-valued checkbox subfields;
+- `show_if: {field: relation_type, value: IsPartOf}` for row-local visibility;
+- `display_snippet: URL`, `email`, `None`, or a consumer display snippet; and
+- `help_text`, `help_allow_html`, `form_placeholder` and `form_attrs`.
+
+Conditional visibility does not clear or disable hidden values. Validation remains
+authoritative on the server, and an existing value is therefore not silently lost
+when another control changes.
+
+## Validation and data contract
+
+The public pure-Python API is
 `ckanext.auscope_composite.validation.process_composite`. It accepts:
 
 - a legacy JSON string containing a list of objects;
 - a Python list of dictionaries; or
 - flattened form values named `<field>-<index>-<subfield>`.
 
-It returns `CompositeResult`, containing the JSON-string storage value, cleaned
-rows, row/subfield-aware issues and consumed flattened keys. JSON uses
-`ensure_ascii=False`, retains input order and preserves unknown keys on non-empty
-rows. An empty list uses the established empty-string representation.
+The stored/API representation remains a JSON string. Non-empty values use
+`json.dumps(..., ensure_ascii=False)` and empty values use the established empty
+string. Input order and unknown keys on non-empty rows are retained. Data's core
+`author` column therefore remains compatible without a migration.
 
 `operation` is `create`, `update` or `patch`. An omitted patch returns the public
-`OMITTED` sentinel and must not change stored data. An explicit empty patch clears
-the field. Omission on create or full update is treated as empty.
+`OMITTED` sentinel and does not mutate stored data; an explicit empty patch clears
+the field. The NAVL adapter also handles CKAN's own `missing` sentinel.
 
-Configured validators are resolved by a caller-provided function. Each validator
-receives `(value, context)` and returns the value to pass to the next validator.
-Transformations are stored in the resulting row. Conditional `composite_rules`
-support:
+Configured subfield validators run in declared order and their transformed values
+are stored. Required subfields and these conditional rules are supported:
 
 ```yaml
 composite_rules:
@@ -40,35 +118,45 @@ composite_rules:
     require: [related_resource_url]
 ```
 
-## CKAN and Scheming integration
+Ordinary duplicate POST values use the first non-empty value. A subfield declared
+with `preset: multiple_checkbox` or `multiple: true` deliberately retains all
+non-empty submitted values as a list.
 
-Enable `auscope_composite` and place the Scheming-style validator on the parent
-field:
+## Custom subfield widgets
 
-```yaml
-- field_name: author
-  preset: composite_repeating
-  validators: composite_repeating_validator
-  subfields:
-    - field_name: author_name
-      label: Name
-      required: true
-    - field_name: author_identifier
-      label: Identifier
-    - field_name: author_identifier_type
-      label: Identifier type
-  composite_rules:
-    - when_present: author_identifier
-      require: [author_identifier_type]
-```
+Set a subfield's `form_snippet` to a consumer-owned snippet below
+`scheming/form_snippets/`. The snippet receives:
 
-The adapter is intentionally narrow: it obtains configured CKAN validators,
-converts NAVL validation failures, removes consumed `__extras`, and maps
-`package_create`, `package_update` and `package_patch` semantics. It registers no
-action or authorisation overrides. Consumer extensions continue to own their
-schemas and must provide `ckanext-scheming` when using Scheming YAML.
+- `field`: the subfield definition;
+- `composite_field`: the parent definition;
+- `parent`: the parent field name;
+- `subfield_index`: the current row index as a string;
+- `field_dict`: all current row values;
+- `data`: the same row mapping for Scheming-style snippets;
+- `name` and `value`: the canonical flattened input name and current value; and
+- `errors`: CKAN's form error mapping.
 
-## Development
+The widget must submit names using `<parent>-<subfield_index>-<field_name>`. It may
+register its own CKAN module with `data-module`; modules inside a newly added row
+are initialised automatically.
+
+For a custom read-only renderer, set `display_snippet` to a filename below
+`scheming/display_snippets/`. It receives `field`, `data`, `value`,
+`composite_row`, and `parent_field`. `data` is a standard one-field Scheming
+mapping.
+
+The root emits scoped jQuery events after dynamic changes:
+
+- `auscope-composite:row-added`;
+- `auscope-composite:row-removed`;
+- `auscope-composite:row-cleared`; and
+- `auscope-composite:rows-reindexed`.
+
+The second event argument contains `fieldName`, `row`, and the module `instance`.
+Consumers can use these hooks for party, vocabulary or relationship widgets
+without adding repository logic to this extension.
+
+## Development and verification
 
 ```text
 python -m pytest -q
@@ -76,24 +164,24 @@ ruff check .
 python -m pip wheel --no-deps -w dist .
 ```
 
-CKAN integration tests must use a disposable CKAN 2.12.1 environment with the
-dedicated `ckan_test` database, `solr-test`, and test Redis. Never point fixtures
-at development or production services.
+CKAN integration tests must run in CKAN 2.12.1 through a guarded environment that
+uses the dedicated `ckan_test` database, `solr-test`, and test Redis. Never point
+fixtures at development or production services.
 
-## Compatibility and limitations
+## Differences and limitations
 
-- Data's `author` stays a JSON string in CKAN's core text column.
-- Sample and PIDINST composite extras stay JSON strings.
-- Named author, funder, project and related-resource policies are not built in;
-  consumers express generic requirements declaratively or supply validators.
+- Data author/funder/project policies are not built in.
 - Sample parent-derived relationship mutation remains in Sample.
-- PIDINST lifecycle/DOI rules, including its `IsIdenticalTo` exception, remain in
-  PIDINST.
+- PIDINST DOI/lifecycle policy, the `IsIdenticalTo` exception, specialised party,
+  vocabulary and related-instrument pickers remain in PIDINST.
 - Search index projections remain consumer-specific.
-- Phase 1 has no form/display snippets, add/remove controls, styling, specialised
-  pickers or consumer migrations.
-- Validator exceptions are reported against the parent key with row/subfield text;
-  this preserves the established aggregated error contract rather than Scheming's
-  native nested error structure.
+- Legacy display values marked `URL` become links only for absolute HTTP(S) URLs;
+  unsafe or malformed values render as text.
+- Validation errors retain the established parent-field aggregation with row and
+  subfield text rather than Scheming's native nested error structure.
+- The JavaScript supports add/remove, reindexing, collapse, conditional visibility,
+  focus management and widget hooks. Drag-to-reorder is not implemented.
+- A final browser, keyboard, screen-reader and consumer acceptance walkthrough has
+  not yet been performed.
 
 See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).

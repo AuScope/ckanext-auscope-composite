@@ -59,6 +59,13 @@ def first_non_empty(value: Any) -> Any:
     return next((item for item in value if is_present(item)), value[0] if value else "")
 
 
+def multiple_values(value: Any) -> list[Any]:
+    """Return all non-empty values submitted by a multi-value subfield."""
+
+    values = value if isinstance(value, (list, tuple)) else [value]
+    return [item for item in values if is_present(item)]
+
+
 def parse_json_or_list(value: Any) -> tuple[list[Any] | None, list[ValidationIssue]]:
     """Parse a legacy JSON string or Python list without mutating it."""
 
@@ -77,7 +84,10 @@ def parse_json_or_list(value: Any) -> tuple[list[Any] | None, list[ValidationIss
 
 
 def parse_flattened(
-    field_name: str, values: Mapping[str, Any]
+    field_name: str,
+    values: Mapping[str, Any],
+    *,
+    multiple_fields: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[list[tuple[int, dict[str, Any]]], list[str], list[ValidationIssue]]:
     """Reconstruct ordered rows from ``field-index-subfield`` form values."""
 
@@ -106,7 +116,12 @@ def parse_flattened(
         if index < 0:
             issues.append(ValidationIssue(f"Invalid composite row index: {index_text}"))
             continue
-        rows.setdefault(index, {})[subfield] = first_non_empty(raw_value)
+        normalised = (
+            multiple_values(raw_value)
+            if subfield in multiple_fields
+            else first_non_empty(raw_value)
+        )
+        rows.setdefault(index, {})[subfield] = normalised
     return sorted(rows.items()), consumed, issues
 
 
@@ -272,7 +287,14 @@ def process_composite(
     consumed: list[str] = []
     parse_issues: list[ValidationIssue] = []
     if flattened is not None:
-        form_rows, consumed, parse_issues = parse_flattened(field_name, flattened)
+        multiple_fields = {
+            item.get("field_name", "")
+            for item in subfields
+            if item.get("preset") == "multiple_checkbox" or item.get("multiple")
+        }
+        form_rows, consumed, parse_issues = parse_flattened(
+            field_name, flattened, multiple_fields=multiple_fields
+        )
 
     if form_rows or consumed:
         indexed_rows: Sequence[tuple[int, Any]] = form_rows

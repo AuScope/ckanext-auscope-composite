@@ -99,6 +99,15 @@ def test_duplicate_post_values_choose_first_non_empty(duplicates, expected):
     assert first_non_empty(duplicates) == expected
 
 
+def test_multiple_checkbox_values_are_preserved_as_a_list():
+    output = result(
+        value="",
+        flattened={"author-1-roles": ["", "Creator", "Contact"]},
+        subfields=[{"field_name": "roles", "preset": "multiple_checkbox"}],
+    )
+    assert output.rows == [{"roles": ["Creator", "Contact"]}]
+
+
 def test_invalid_and_malformed_row_indexes_are_reported_without_crashing():
     rows, consumed, issues = parse_flattened(
         "author",

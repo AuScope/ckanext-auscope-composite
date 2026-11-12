@@ -1,0 +1,69 @@
+scheming_version: 2
+dataset_type: auscope-composite-example
+about: AuScope Composite integration example
+about_url: https://github.com/AuScope/ckanext-auscope-composite
+dataset_fields:
+  - field_name: title
+    label: Title
+    preset: title
+    required: true
+  - field_name: name
+    label: URL
+    preset: dataset_slug
+  - field_name: owner_org
+    label: Organization
+    preset: dataset_organization
+  - field_name: author
+    label: Authors
+    row_label: Author
+    preset: composite_repeating
+    required: true
+    form_blanks: 1
+    subfields:
+      - field_name: author_name
+        label: Name
+        required: true
+        validators: strip_value
+      - field_name: author_identifier
+        label: Identifier
+        form_input_type: url
+        display_snippet: URL
+        validators: ignore_missing url_validator
+      - field_name: author_identifier_type
+        label: Identifier type
+        choices:
+          - value: ORCID
+            label: ORCID
+          - value: ROR
+            label: ROR
+      - field_name: author_email
+        label: Email
+        form_input_type: email
+    composite_rules:
+      - when_present: author_identifier
+        require: [author_identifier_type]
+  - field_name: related_resource
+    label: Related resources
+    row_label: Related resource
+    preset: composite_repeating
+    form_blanks: 0
+    subfields:
+      - field_name: relation_type
+        label: Relation type
+        choices:
+          - value: IsPartOf
+            label: Is part of
+          - value: HasPart
+            label: Has part
+      - field_name: related_resource_url
+        label: URL
+        form_input_type: url
+        display_snippet: URL
+        show_if:
+          field: relation_type
+          value: IsPartOf
+        validators: ignore_missing url_validator
+resource_fields:
+  - field_name: url
+    label: URL
+    preset: resource_url_upload

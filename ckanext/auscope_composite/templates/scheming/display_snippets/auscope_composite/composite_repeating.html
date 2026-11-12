@@ -1,0 +1,47 @@
+{% asset 'auscope_composite/auscope-composite-css' %}
+{% set rows = h.composite_repeating_get_value_dict_list(field.field_name, field.subfields, data, 0, false) %}
+{% if rows %}
+  <ol class="auscope-composite-display">
+    {% for row in rows %}
+      <li class="auscope-composite-display__row">
+        <dl class="auscope-composite-display__fields">
+          {% for subfield in field.subfields %}
+            {% set value = row.get(subfield.field_name) %}
+            {% set display_snippet = subfield.get('display_snippet', 'default') %}
+            {% if display_snippet not in [none, 'None'] and h.auscope_composite_value_is_present(value) %}
+              <div class="auscope-composite-display__field">
+                <dt>{{ h.scheming_language_text(subfield.get('label', subfield.field_name)) }}</dt>
+                <dd>
+                  {% if display_snippet == 'URL' or subfield.get('form_input_type') == 'url' %}
+                    {% if h.auscope_composite_is_safe_url(value) %}
+                      <a href="{{ value }}" target="_blank" rel="noopener noreferrer">{{ value }}</a>
+                    {% else %}
+                      {{ value }}
+                    {% endif %}
+                  {% elif display_snippet in ['email', 'email.html'] or h.composite_is_mail(value|string) %}
+                    {{ h.mail_to(email_address=value, name=value) }}
+                  {% elif display_snippet is string and display_snippet != 'default' and display_snippet.endswith('.html') %}
+                    {%- snippet 'scheming/display_snippets/' + display_snippet,
+                        field=subfield,
+                        data=h.auscope_composite_subfield_data(subfield.field_name, value),
+                        value=value,
+                        composite_row=row,
+                        parent_field=field -%}
+                  {% elif subfield.get('choices') and h.composite_is_list(value) %}
+                    {% for item in value %}{{ h.scheming_choices_label(subfield.choices, item) }}{% if not loop.last %}, {% endif %}{% endfor %}
+                  {% elif subfield.get('choices') %}
+                    {{ h.scheming_choices_label(subfield.choices, value) }}
+                  {% elif h.composite_is_list(value) %}
+                    {{ value | join(', ') }}
+                  {% else %}
+                    {{ value }}
+                  {% endif %}
+                </dd>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </dl>
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}

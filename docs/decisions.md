@@ -50,3 +50,48 @@ environment pointing at `ckan_test`, `solr-test` and test Redis.
 
 The test run emitted 72 existing `pytest-freezegun` deprecation warnings. CKAN
 2.11.4, CKAN 2.10.1 and end-to-end consumer migrations remain unverified.
+
+## ADR-004: Instance-scoped, namespaced UI with inert row templates
+
+- Date: 2026-11-12. Status: Accepted.
+- Context: the legacy module cloned live rows, used repeated IDs and document-wide
+  handlers, and mixed Data-specific Select2 behaviour with generic row mechanics.
+  PIDINST improved cloning and CKAN-module reinitialisation but still carried
+  product enhancements beside the generic module.
+- Decision: render a namespaced component with an inert HTML row template. Scope
+  delegated handlers to the component root, use native buttons and ARIA state,
+  deterministically reindex names/IDs/labels, initialise CKAN modules in new rows,
+  and emit documented lifecycle events. Keep specialised widgets in consumers.
+- Consequences: multiple Composite instances are independent, keyboard behaviour
+  does not depend on hidden checkboxes, and consumers have stable extension hooks.
+
+## ADR-005: Ship canonical presets plus thin legacy template aliases
+
+- Date: 2026-11-12. Status: Accepted.
+- Context: unchanged Data, Sample and PIDINST schemas explicitly name
+  `composite_repeating_field.html` or inherit the original Composite preset, while
+  new shared assets require collision-resistant names.
+- Decision: the packaged preset references fully qualified namespaced snippets.
+  Retain the two established top-level form names and display name as one-line
+  delegates. Reimplement the legacy value helpers in this extension so consumers
+  do not need EnviDat's floating `ckanext-composite` dependency.
+- Consequences: staged adoption can preserve schemas and JSON data while new
+  integrations use canonical names. There is one maintained implementation.
+
+## Verification record: Phase 2 (2026-11-12)
+
+Environment: disposable `ckan-dev` container with CKAN 2.12.1 on Python 3.14.10,
+Scheming commit `de22cc4ecf091ef50cd473be2b6baa767c7ff2d4`, and the guarded Core test
+environment pointing at `ckan_test`, `solr-test` and test Redis.
+
+| Check | Result |
+|---|---|
+| Pure, NAVL, plugin and rendering contracts | 55 passed in 11.36s |
+| Ruff 0.17.3 | All checks passed |
+| Clean wheel | 21,084 bytes; SHA-256 `c26602a7e76b353701bffe7f83d1618dd043f5d30e5ecf871753a3674d992396` |
+| Wheel manifest | Python modules, preset, example schema, Webassets and six templates; no tests/build files |
+| Focused HTTP rendering | Create/edit/display returned 200 with two independent fields, existing values, links, email, choices and empty-row suppression |
+
+The suite emitted 127 dependency deprecation warnings. Final browser interaction,
+keyboard/screen-reader acceptance, specialised consumer widgets, consumer
+migrations, CKAN 2.11.4 and CKAN 2.10.1 remain unverified.

@@ -1,0 +1,200 @@
+{% import 'macros/form.html' as form %}
+{% asset 'auscope_composite/auscope-composite-js' %}
+{% asset 'auscope_composite/auscope-composite-css' %}
+
+{% macro render_row(field_dict, row_index, template_row=false) %}
+  {% set row_id = 'auscope-composite-' + field.field_name + '-' + row_index|string %}
+  {% set collapsed = field.get('collapsed', false) %}
+  <fieldset class="auscope-composite__row"
+            data-composite-row
+            data-row-index="{{ row_index }}">
+    <legend class="visually-hidden">
+      {{ h.scheming_language_text(field.label) }} {{ row_index }}
+    </legend>
+    <div class="auscope-composite__row-header">
+      {% if field.get('collapsible', true) %}
+        <button type="button"
+                class="auscope-composite__toggle"
+                data-composite-toggle
+                aria-expanded="{{ 'false' if collapsed else 'true' }}"
+                aria-controls="{{ row_id }}-content">
+          <span class="auscope-composite__indicator" aria-hidden="true"></span>
+          <span data-composite-row-title>
+            {{ h.scheming_language_text(field.get('row_label', field.label)) }}
+            {{ row_index }}
+          </span>
+        </button>
+      {% else %}
+        <span class="auscope-composite__row-title" data-composite-row-title>
+          {{ h.scheming_language_text(field.get('row_label', field.label)) }}
+          {{ row_index }}
+        </span>
+      {% endif %}
+      <button type="button"
+              class="btn btn-danger btn-sm auscope-composite__remove"
+              data-composite-remove
+              aria-label="{{ _('Remove') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }} {{ row_index }}">
+        <i class="fa fa-minus" aria-hidden="true"></i>
+        <span>{{ _('Remove') }}</span>
+      </button>
+    </div>
+
+    <div id="{{ row_id }}-content"
+         class="auscope-composite__content"
+         data-composite-content
+         {% if collapsed %}hidden{% endif %}>
+      {% for subfield in field.subfields %}
+        {% set name = field.field_name + '-' + row_index|string + '-' + subfield.field_name %}
+        {% set input_id = 'field-' + name %}
+        {% set value = field_dict.get(subfield.field_name, subfield.get('default_value', subfield.get('default', ''))) %}
+        {% set sub_errors = h.auscope_composite_error_list(errors, name) %}
+        {% set help_id = input_id + '-help' %}
+        {% set error_id = input_id + '-error' %}
+        {% set custom_snippet = subfield.get('form_snippet', 'default') %}
+        {% set show_if = subfield.get('show_if') %}
+        <div class="auscope-composite__subfield{% if sub_errors %} has-error{% endif %}{% if show_if %} auscope-composite__conditional{% endif %}"
+             data-composite-subfield="{{ subfield.field_name }}"
+             {% if show_if %}
+               data-show-if-field="{{ show_if.field }}"
+               data-show-if-value="{{ show_if.value }}"
+               {% if field_dict.get(show_if.field) != show_if.value %}hidden{% endif %}
+             {% endif %}>
+          {% if custom_snippet not in [none, 'None', 'default'] %}
+            {%- snippet 'scheming/form_snippets/' + custom_snippet,
+                field=subfield,
+                subfield_index=row_index|string,
+                parent=field.field_name,
+                field_dict=field_dict,
+                data=field_dict,
+                name=name,
+                value=value,
+                errors=errors,
+                composite_field=field -%}
+          {% elif custom_snippet not in [none, 'None'] %}
+            <label class="control-label" for="{{ input_id }}">
+              {{ h.scheming_language_text(subfield.label) }}
+              {% if h.scheming_field_required(subfield) %}
+                <span class="control-required" title="{{ _('This field is required') }}">*</span>
+              {% endif %}
+            </label>
+
+            {% if subfield.get('preset') == 'multiple_checkbox' %}
+              <div id="{{ input_id }}" class="auscope-composite__checkboxes">
+                {% for choice in subfield.get('choices', []) %}
+                  <label class="checkbox-inline" for="{{ input_id }}-{{ loop.index }}">
+                    <input type="checkbox"
+                           id="{{ input_id }}-{{ loop.index }}"
+                           name="{{ name }}"
+                           value="{{ choice.value }}"
+                           {% if choice.value == value or (h.composite_is_list(value) and choice.value in value) %}checked{% endif %}>
+                    {{ h.scheming_language_text(choice.label) }}
+                  </label>
+                {% endfor %}
+              </div>
+            {% elif subfield.get('choices') %}
+              <select id="{{ input_id }}"
+                      name="{{ name }}"
+                      class="form-control"
+                      {% if subfield.get('multiple') %}multiple{% endif %}
+                      {% if h.scheming_field_required(subfield) %}required aria-required="true"{% endif %}
+                      {% if sub_errors %}aria-invalid="true"{% endif %}
+                      {% if subfield.help_text or sub_errors %}aria-describedby="{% if subfield.help_text %}{{ help_id }}{% endif %}{% if subfield.help_text and sub_errors %} {% endif %}{% if sub_errors %}{{ error_id }}{% endif %}"{% endif %}>
+                {% if subfield.get('form_include_blank_choice', true) and not subfield.get('multiple') %}
+                  <option value="">{{ _('Please select') }}</option>
+                {% endif %}
+                {% for choice in subfield.choices %}
+                  <option value="{{ choice.value }}"
+                          {% if choice.value == value or (h.composite_is_list(value) and choice.value in value) %}selected{% endif %}>
+                    {{ h.scheming_language_text(choice.label) }}
+                  </option>
+                {% endfor %}
+              </select>
+            {% elif subfield.get('form_input_type') == 'textarea' or subfield.get('preset') == 'textarea' %}
+              <textarea id="{{ input_id }}"
+                        name="{{ name }}"
+                        class="form-control"
+                        placeholder="{{ subfield.get('form_placeholder', '') }}"
+                        {{ form.attributes(subfield.get('form_attrs', {})) }}
+                        {% if h.scheming_field_required(subfield) %}required aria-required="true"{% endif %}
+                        {% if sub_errors %}aria-invalid="true"{% endif %}
+                        {% if subfield.help_text or sub_errors %}aria-describedby="{% if subfield.help_text %}{{ help_id }}{% endif %}{% if subfield.help_text and sub_errors %} {% endif %}{% if sub_errors %}{{ error_id }}{% endif %}"{% endif %}>{{ value | empty_and_escape }}</textarea>
+            {% else %}
+              {% set input_type = subfield.get('form_input_type', 'date' if subfield.get('preset') == 'date' else 'text') %}
+              <input id="{{ input_id }}"
+                     type="{{ input_type }}"
+                     name="{{ name }}"
+                     value="{{ value | empty_and_escape }}"
+                     class="form-control"
+                     placeholder="{{ subfield.get('form_placeholder', '') }}"
+                     {{ form.attributes(subfield.get('form_attrs', {})) }}
+                     {% if h.scheming_field_required(subfield) %}required aria-required="true"{% endif %}
+                     {% if sub_errors %}aria-invalid="true"{% endif %}
+                     {% if subfield.help_text or sub_errors %}aria-describedby="{% if subfield.help_text %}{{ help_id }}{% endif %}{% if subfield.help_text and sub_errors %} {% endif %}{% if sub_errors %}{{ error_id }}{% endif %}"{% endif %}>
+            {% endif %}
+
+            {% if subfield.help_text %}
+              <p id="{{ help_id }}" class="help-block">
+                {% if subfield.get('help_allow_html') %}
+                  {{ h.scheming_language_text(subfield.help_text) | safe }}
+                {% else %}
+                  {{ h.scheming_language_text(subfield.help_text) }}
+                {% endif %}
+              </p>
+            {% endif %}
+            {% if sub_errors %}
+              <div id="{{ error_id }}" class="auscope-composite__errors" role="alert">
+                {% for error in sub_errors %}<p>{{ error }}</p>{% endfor %}
+              </div>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{% set is_required = h.scheming_field_required(field) %}
+{% set blank_count = field.get('form_blanks', 1 if is_required else 0) %}
+{% set rows = h.composite_repeating_get_value_dict_list(field.field_name, field.subfields, data, blank_count) %}
+{% set parent_errors = h.auscope_composite_error_list(errors, field.field_name) %}
+<section class="auscope-composite{% if parent_errors %} has-error{% endif %}"
+         data-module="auscope-composite"
+         data-module-field-name="{{ field.field_name }}"
+         data-module-field-label="{{ h.scheming_language_text(field.get('row_label', field.label)) }}"
+         data-module-required="{{ 'true' if is_required else 'false' }}">
+  <div class="auscope-composite__heading">
+    <h3>{{ h.scheming_language_text(field.label) }}</h3>
+    {% if field.help_text %}
+      <p class="help-block">
+        {% if field.get('help_allow_html') %}
+          {{ h.scheming_language_text(field.help_text) | safe }}
+        {% else %}
+          {{ h.scheming_language_text(field.help_text) }}
+        {% endif %}
+      </p>
+    {% endif %}
+  </div>
+
+  {% if parent_errors %}
+    <div class="auscope-composite__errors" role="alert">
+      {% for error in parent_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="auscope-composite__rows" data-composite-rows>
+    {% for field_dict in rows %}
+      {{ render_row(field_dict, loop.index) }}
+    {% endfor %}
+  </div>
+
+  <template data-composite-template>
+    {{ render_row({}, '__index__', true) }}
+  </template>
+
+  <div class="auscope-composite__actions">
+    <button type="button" class="btn btn-success" data-composite-add>
+      <i class="fa fa-plus" aria-hidden="true"></i>
+      <span>{{ _('Add') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }}</span>
+    </button>
+  </div>
+</section>

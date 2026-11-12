@@ -4,6 +4,7 @@ import pytest
 
 ckan = pytest.importorskip("ckan")
 
+import ckan.plugins.toolkit as tk  # noqa: E402
 from ckanext.auscope_composite.navl import (  # noqa: E402
     composite_repeating_validator,
 )
@@ -55,6 +56,12 @@ def test_navl_adapter_serialises_form_extras_and_removes_consumed_values():
 def test_navl_adapter_preserves_an_omitted_patch():
     data, errors = invoke({}, {"action": "package_patch"})
     assert ("people",) not in data
+    assert errors == []
+
+
+def test_navl_adapter_treats_ckan_missing_as_omitted_on_create():
+    data, errors = invoke({("people",): tk.missing}, {"action": "package_create"})
+    assert data[("people",)] == ""
     assert errors == []
 
 

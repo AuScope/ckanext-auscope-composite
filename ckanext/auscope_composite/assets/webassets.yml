@@ -1,0 +1,12 @@
+auscope-composite-js:
+  output: ckanext-auscope_composite/%(version)s-auscope-composite.js
+  contents:
+    - js/auscope-composite.js
+  extra:
+    preload:
+      - base/main
+
+auscope-composite-css:
+  output: ckanext-auscope_composite/%(version)s-auscope-composite.css
+  contents:
+    - css/auscope-composite.css

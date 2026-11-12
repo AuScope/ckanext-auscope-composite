@@ -1,0 +1,15 @@
+{
+  "scheming_presets_version": 1,
+  "about": "AuScope JSON-backed structured repeating fields",
+  "about_url": "https://github.com/AuScope/ckanext-auscope-composite",
+  "presets": [
+    {
+      "preset_name": "composite_repeating",
+      "values": {
+        "form_snippet": "scheming/form_snippets/auscope_composite/composite_repeating.html",
+        "display_snippet": "scheming/display_snippets/auscope_composite/composite_repeating.html",
+        "validators": "composite_repeating_validator"
+      }
+    }
+  ]
+}

@@ -60,6 +60,8 @@ def composite_repeating_validator(field, schema):
         extras_key = key[:-1] + ("__extras",)
         extras = data.get(extras_key)
         raw = data[key] if key in data else OMITTED
+        if raw is tk.missing:
+            raw = OMITTED
         result = process_composite(
             field_name=key[-1],
             value=raw,

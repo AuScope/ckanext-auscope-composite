@@ -29,6 +29,14 @@ include-package-data = true
 include = ["ckanext.auscope_composite*"]
 namespaces = true
 
+[tool.setuptools.package-data]
+"ckanext.auscope_composite" = [
+    "assets/**/*",
+    "examples/**/*",
+    "templates/**/*",
+    "presets.json",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
