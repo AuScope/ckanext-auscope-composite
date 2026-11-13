@@ -1,0 +1,83 @@
+scheming_version: 2
+dataset_type: auscope-data-composite-test
+about: Disposable Data Authors compatibility schema
+dataset_fields:
+  - field_name: title
+    label: Title
+    preset: title
+    required: true
+  - field_name: name
+    label: URL
+    preset: dataset_slug
+  - field_name: owner_org
+    label: Organization
+    preset: dataset_organization
+  - field_name: author
+    label: Authors
+    row_label: Author
+    preset: composite_repeating
+    form_snippet: composite_repeating_field.html
+    display_snippet: composite_repeating.html
+    validators: composite_repeating_validator
+    required: true
+    form_blanks: 1
+    subfields:
+      - field_name: author_name
+        label: Author Name
+        required: true
+        validators: strip_value
+      - field_name: author_name_type
+        label: Author Name Type
+        required: true
+        choices:
+          - value: Personal
+            label: Personal
+          - value: Organizational
+            label: Organizational
+        default: Personal
+        form_include_blank_choice: false
+      - field_name: author_affiliation
+        label: Author Affiliation
+        required: true
+      - field_name: author_affiliation_identifier
+        label: Author Affiliation Identifier
+        required: true
+        display_snippet: None
+      - field_name: author_affiliation_identifier_type
+        label: Author Affiliation Identifier Type
+        required: true
+        choices:
+          - value: ROR
+            label: ROR
+          - value: Other
+            label: Other
+        default: ROR
+        form_include_blank_choice: false
+        display_snippet: None
+      - field_name: author_identifier_type
+        label: Author Identifier Type
+        choices:
+          - value: ORCID
+            label: ORCID
+          - value: ISNI
+            label: ISNI
+          - value: Other
+            label: Other
+      - field_name: author_identifier
+        label: Author Identifier
+        form_input_type: url
+        display_snippet: URL
+        validators: ignore_missing url_validator
+      - field_name: author_email
+        label: Author Email
+        required: true
+        form_input_type: email
+        display_snippet: None
+        validators: ignore_missing email_validator
+    composite_rules:
+      - when_present: author_identifier
+        require: [author_identifier_type]
+resource_fields:
+  - field_name: url
+    label: URL
+    preset: resource_url_upload

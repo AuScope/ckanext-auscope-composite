@@ -1,0 +1,111 @@
+scheming_version: 2
+dataset_type: auscope-pidinst-composite-test
+about: Disposable PIDINST Composite compatibility schema
+dataset_fields:
+  - field_name: title
+    label: Title
+    preset: title
+    required: true
+  - field_name: name
+    label: URL
+    preset: dataset_slug
+  - field_name: owner_org
+    label: Organization
+    preset: dataset_organization
+  - field_name: instrument_type
+    label: Instrument Type
+    row_label: Instrument Type
+    preset: composite_repeating
+    form_blanks: 0
+    subfields:
+      - field_name: instrument_type_name
+        label: Type Name
+      - field_name: instrument_type_identifier
+        label: Type Identifier
+        validators: ignore_missing url_validator
+      - field_name: instrument_type_identifier_type
+        label: Type Identifier Type
+  - field_name: model
+    label: Model
+    row_label: Model
+    preset: composite_repeating
+    form_snippet: composite_repeating_field.html
+    required: true
+    form_blanks: 1
+    composite_rules:
+      - when_present: model_identifier
+        require: [model_identifier_type]
+    subfields:
+      - field_name: model_name
+        label: Model Name
+        required: true
+      - field_name: model_identifier
+        label: Model Identifier
+      - field_name: model_identifier_type
+        label: Model Identifier Type
+  - field_name: alternate_identifier_obj
+    label: Alternate Identifier
+    row_label: Alternate Identifier
+    preset: composite_repeating
+    required: true
+    form_blanks: 1
+    composite_rules:
+      - when_present: alternate_identifier
+        require: [alternate_identifier_type]
+      - when_equals:
+          field: alternate_identifier_type
+          value: Other
+        require: [alternate_identifier_name]
+    subfields:
+      - field_name: alternate_identifier_type
+        label: Alternate Identifier Type
+        required: true
+        choices:
+          - value: SerialNumber
+            label: Serial Number
+          - value: InventoryNumber
+            label: Inventory Number
+          - value: Other
+            label: Other
+      - field_name: alternate_identifier_name
+        label: Alternate Identifier Name
+        show_if:
+          field: alternate_identifier_type
+          value: Other
+      - field_name: alternate_identifier
+        label: Alternate Identifier
+  - field_name: interaction_controls
+    label: Interaction Controls
+    row_label: Control Set
+    preset: composite_repeating
+    form_blanks: 1
+    subfields:
+      - field_name: control_kind
+        label: Control Kind
+        choices:
+          - value: Basic
+            label: Basic
+          - value: Detailed
+            label: Detailed
+      - field_name: capabilities
+        label: Capabilities
+        preset: multiple_checkbox
+        choices:
+          - value: Remote
+            label: Remote
+          - value: Portable
+            label: Portable
+          - value: Automated
+            label: Automated
+      - field_name: notes
+        label: Notes
+        form_input_type: textarea
+      - field_name: detail
+        label: Detail
+        show_if:
+          field: control_kind
+          value: Detailed
+resource_fields:
+  - field_name: url
+    label: URL
+    preset: resource_url_upload

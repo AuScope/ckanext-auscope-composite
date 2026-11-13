@@ -168,6 +168,10 @@ CKAN integration tests must run in CKAN 2.12.1 through a guarded environment tha
 uses the dedicated `ckan_test` database, `solr-test`, and test Redis. Never point
 fixtures at development or production services.
 
+The reproducible CKAN harness, representative schemas and Playwright checks are
+under `tests/functional/` and `tests/browser/`. The latest end-to-end results and
+evidence are recorded in [functional testing](docs/functional-testing.md).
+
 ## Differences and limitations
 
 - Data author/funder/project policies are not built in.
@@ -181,7 +185,8 @@ fixtures at development or production services.
   subfield text rather than Scheming's native nested error structure.
 - The JavaScript supports add/remove, reindexing, collapse, conditional visibility,
   focus management and widget hooks. Drag-to-reorder is not implemented.
-- A final browser, keyboard, screen-reader and consumer acceptance walkthrough has
-  not yet been performed.
+- Automated browser, keyboard and responsive checks have passed on CKAN 2.12.1.
+  Screen-reader testing and consumer-specific widget/integration acceptance remain
+  part of each controlled consumer trial.
 
 See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).

@@ -1,0 +1,82 @@
+scheming_version: 2
+dataset_type: auscope-sample-composite-test
+about: Disposable Sample Related Resources compatibility schema
+dataset_fields:
+  - field_name: title
+    label: Title
+    preset: title
+    required: true
+  - field_name: name
+    label: URL
+    preset: dataset_slug
+  - field_name: owner_org
+    label: Organization
+    preset: dataset_organization
+  - field_name: related_resource
+    label: Related Resource
+    row_label: Related Resource
+    preset: composite_repeating
+    form_snippet: composite_repeating_field.html
+    display_snippet: composite_repeating.html
+    validators: composite_repeating_validator
+    form_blanks: 0
+    subfields:
+      - field_name: related_resource_type
+        label: Related Resource Type
+        required: true
+        choices:
+          - value: Dataset
+            label: Dataset
+          - value: Instrument
+            label: Instrument
+          - value: PhysicalObject
+            label: Physical Object
+          - value: Report
+            label: Report
+      - field_name: related_resource_url
+        label: Related Resource URL
+        required: true
+        form_input_type: url
+        display_snippet: URL
+        validators: url_validator
+      - field_name: related_resource_title
+        label: Related Resource Title
+        required: true
+      - field_name: relation_type
+        label: Relation Type
+        required: true
+        choices:
+          - value: IsCitedBy
+            label: IsCitedBy
+          - value: Cites
+            label: Cites
+          - value: IsPartOf
+            label: IsPartOf
+          - value: HasPart
+            label: HasPart
+  - field_name: project
+    label: Projects
+    row_label: Project
+    preset: composite_repeating
+    form_blanks: 0
+    subfields:
+      - field_name: project_name
+        label: Project Name
+        required: true
+      - field_name: project_identifier
+        label: Project Identifier
+        validators: ignore_missing url_validator
+      - field_name: project_identifier_type
+        label: Project Identifier Type
+        choices:
+          - value: URI
+            label: URI
+          - value: Other
+            label: Other
+    composite_rules:
+      - when_present: project_identifier
+        require: [project_identifier_type]
+resource_fields:
+  - field_name: url
+    label: URL
+    preset: resource_url_upload

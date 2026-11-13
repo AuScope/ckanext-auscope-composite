@@ -63,7 +63,9 @@ this.ckan.module('auscope-composite', function ($) {
       this._updateRemoveButtons();
 
       var focusTarget = row
-        .find(':input:visible:not([type="hidden"]):not([disabled])')
+        .find(
+          ':input:visible:not([type="hidden"]):not([type="button"]):not([disabled])'
+        )
         .first();
       if (focusTarget.length) focusTarget.trigger('focus');
 
@@ -102,7 +104,7 @@ this.ckan.module('auscope-composite', function ($) {
       var content = row.find('[data-composite-content]').first();
       var expanded = button.attr('aria-expanded') === 'true';
       button.attr('aria-expanded', String(!expanded));
-      content.prop('hidden', !expanded);
+      content.prop('hidden', expanded);
     },
 
     _onInput: function (event) {

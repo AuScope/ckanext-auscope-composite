@@ -95,3 +95,33 @@ environment pointing at `ckan_test`, `solr-test` and test Redis.
 The suite emitted 127 dependency deprecation warnings. Final browser interaction,
 keyboard/screen-reader acceptance, specialised consumer widgets, consumer
 migrations, CKAN 2.11.4 and CKAN 2.10.1 remain unverified.
+
+## ADR-006: Guard functional tests with independently verified service targets
+
+- Date: 2026-11-13. Status: Accepted.
+- Context: real CKAN actions and browser submissions mutate database and search
+  state, while a development stack is also available on the host.
+- Decision: build a disposable Composite image and run every CKAN command through
+  Core's `test-env.sh`. Before database initialisation, independently assert the
+  effective database name (`ckan_test`), Solr host (`solr-test`) and Redis database
+  (`2`) and verify connectivity to each service.
+- Consequences: functional tests cannot accidentally fall back to the development
+  database, Solr core or Redis namespace. The harness depends on the isolated Core
+  service network but the installed extension itself remains Core-independent.
+
+## Verification record: comprehensive functional testing (2026-11-13)
+
+Environment: disposable CKAN 2.12.1 image on Python 3.14.10, Scheming commit
+`de22cc4ecf091ef50cd473be2b6baa767c7ff2d4`, PostgreSQL database `ckan_test`,
+`solr-test`, Redis database 2, and Playwright 1.64.1 driving Microsoft Edge.
+
+| Check | Result |
+|---|---|
+| Isolation probe | Database, Solr and Redis connectivity passed with exact guarded targets |
+| Pure, NAVL, plugin, rendering and real action/storage contracts | 64 passed in 14.34s |
+| Playwright end-to-end and legacy-alias browser checks | 2 passed in 9.47s |
+| Plugin/startup | CKAN 2.12.1 reported only `auscope_composite` and `scheming_datasets` |
+| Defects fixed | Collapse visibility state and add-row focus target |
+
+See `docs/functional-testing.md` for the detailed matrix, evidence and remaining
+consumer-specific checks.

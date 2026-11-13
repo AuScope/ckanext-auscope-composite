@@ -1,0 +1,48 @@
+services:
+  composite-functional:
+    build:
+      context: ../..
+      dockerfile: tests/functional/Dockerfile
+    image: localhost/ckanext-auscope-composite-functional:local
+    container_name: ckanext-auscope-composite-functional
+    entrypoint:
+      - /bin/sh
+      - /srv/app/src_extensions/ckanext-auscope-core/docker/ckan/test-env.sh
+    command:
+      - ckan
+      - -c
+      - /srv/app/src_extensions/ckanext-auscope-composite/tests/functional/test.ini
+      - run
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --disable-reloader
+    environment:
+      CKAN_SQLALCHEMY_URL: postgresql://ckan_default:pass@db/ckan_default
+      CKAN_SOLR_URL: http://solr:8983/solr/ckan
+      CKAN_REDIS_URL: redis://redis:6379/1
+      TEST_CKAN_SQLALCHEMY_URL: postgresql://ckan_default:pass@db/ckan_test
+      TEST_CKAN_SOLR_URL: http://solr-test:8983/solr/ckan
+      TEST_CKAN_REDIS_URL: redis://redis:6379/2
+      CKAN_SITE_URL: http://localhost:5001
+      PYTHONPATH: /srv/app/src_extensions/ckanext-auscope-composite
+    networks:
+      - isolated-services
+    ports:
+      - "5001:5000"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://localhost:5000/api/3/action/status_show
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+networks:
+  isolated-services:
+    external: true
+    name: ckanext-auscope-core_default
