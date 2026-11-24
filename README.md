@@ -83,9 +83,10 @@ Supported presentation keys include:
 - `display_snippet: URL`, `email`, `None`, or a consumer display snippet; and
 - `help_text`, `help_allow_html`, `form_placeholder` and `form_attrs`.
 
-Conditional visibility does not clear or disable hidden values. Validation remains
-authoritative on the server, and an existing value is therefore not silently lost
-when another control changes.
+Conditional visibility disables hidden controls for browser validation and submits
+their existing values through hidden inputs. Showing a field again restores its
+original control. Server validation remains authoritative. Use `composite_rules`
+for requirements that apply only when a condition is met.
 
 ## Validation and data contract
 
@@ -101,12 +102,24 @@ The stored/API representation remains a JSON string. Non-empty values use
 string. Input order and unknown keys on non-empty rows are retained. Data's core
 `author` column therefore remains compatible without a migration.
 
+During a dataset browser edit, Composite uses an opaque, record- and field-bound
+reference to recover unknown keys from the current stored row. The browser carries
+the reference when the row moves and never receives the unknown values as form
+fields. Row deletion also deletes its metadata. Invalid, stale and overused
+references fail validation. Known subfields are validated normally. API clients
+can continue to use JSON or flattened inputs, and an explicit API replacement
+controls the rows and keys that it supplies.
+
 `operation` is `create`, `update` or `patch`. An omitted patch returns the public
 `OMITTED` sentinel and does not mutate stored data; an explicit empty patch clears
 the field. The NAVL adapter also handles CKAN's own `missing` sentinel.
 
 Configured subfield validators run in declared order and their transformed values
-are stored. Required subfields and these conditional rules are supported:
+are stored. Composite checks required values before and after normalization. The
+CKAN adapter uses NAVL's one-, two- and four-argument validator signatures and
+honours `StopOnError`. Pure Python validator resolvers can raise
+`CompositeValidationError` for user input failures. Unexpected exceptions propagate.
+Required subfields and these conditional rules are supported:
 
 ```yaml
 composite_rules:

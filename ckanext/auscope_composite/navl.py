@@ -5,8 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 import ckan.plugins.toolkit as tk
+from ckan.lib.navl.dictization_functions import StopOnError, convert
 
-from ckanext.auscope_composite.validation import OMITTED, process_composite
+from ckanext.auscope_composite.row_metadata import metadata_restorer
+from ckanext.auscope_composite.validation import (
+    OMITTED,
+    CompositeValidationError,
+    StopValidation,
+    process_composite,
+)
 
 try:
     from ckanext.scheming.validation import scheming_validator
@@ -36,15 +43,12 @@ def _resolver(name: str):
         data = {key: value}
         errors: dict[tuple[str, ...], list[str]] = {key: []}
         try:
-            navl_validator(key, data, errors, context)
-        except TypeError:
-            try:
-                transformed = navl_validator(value, context)
-            except TypeError:
-                transformed = navl_validator(value)
-            return value if transformed is None else transformed
+            convert(navl_validator, key, data, errors, context)
+        except StopOnError as exc:
+            if not errors[key]:
+                raise StopValidation(data.get(key, value)) from exc
         if errors.get(key):
-            raise ValueError("; ".join(str(item) for item in errors[key]))
+            raise CompositeValidationError("; ".join(str(item) for item in errors[key]))
         return data.get(key, value)
 
     return invoke
@@ -62,16 +66,19 @@ def composite_repeating_validator(field, schema):
         raw = data[key] if key in data else OMITTED
         if raw is tk.missing:
             raw = OMITTED
+        subfields = field.get("subfields", [])
+        restore_metadata = metadata_restorer(context.get("package"), key[-1], subfields)
         result = process_composite(
             field_name=key[-1],
             value=raw,
             flattened=extras,
-            subfields=field.get("subfields", []),
+            subfields=subfields,
             rules=field.get("composite_rules", []),
             required=_required(field),
             operation=_operation(context),
             validator_resolver=_resolver,
             context=context,
+            restore_metadata=restore_metadata,
         )
         if not result.omitted:
             data[key] = result.value

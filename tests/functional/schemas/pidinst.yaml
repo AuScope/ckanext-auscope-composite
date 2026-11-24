@@ -102,6 +102,7 @@ dataset_fields:
         form_input_type: textarea
       - field_name: detail
         label: Detail
+        form_attrs: {required: true}
         show_if:
           field: control_kind
           value: Detailed

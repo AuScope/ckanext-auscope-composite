@@ -5,6 +5,7 @@ import ckan.plugins.toolkit as toolkit
 
 from ckanext.auscope_composite import helpers
 from ckanext.auscope_composite.navl import composite_repeating_validator
+from ckanext.auscope_composite.row_metadata import composite_form_rows
 
 
 class AuscopeCompositePlugin(plugins.SingletonPlugin):
@@ -36,5 +37,6 @@ class AuscopeCompositePlugin(plugins.SingletonPlugin):
             ),
             "auscope_composite_is_safe_url": helpers.composite_is_safe_url,
             "auscope_composite_error_list": helpers.composite_error_list,
+            "auscope_composite_form_rows": composite_form_rows,
             "auscope_composite_subfield_data": helpers.composite_subfield_data,
         }

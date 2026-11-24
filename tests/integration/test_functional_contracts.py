@@ -1,6 +1,7 @@
 """Full CKAN action/storage contracts for representative AuScope schemas."""
 
 import json
+import re
 
 import pytest
 
@@ -8,7 +9,10 @@ pytest.importorskip("ckanext.scheming")
 
 from ckan import model  # noqa: E402
 from ckan.plugins.toolkit import ValidationError  # noqa: E402
+from ckan.tests import factories  # noqa: E402
 from ckan.tests.helpers import call_action  # noqa: E402
+
+from ckanext.auscope_composite.validation import ROW_REFERENCE  # noqa: E402
 
 
 SCHEMAS = " ".join(
@@ -106,6 +110,31 @@ class TestDataAuthors:
         )
         assert json.loads(created["author"]) == [unicode_author]
         assert "Zoë – 地質 & Co." in created["author"]
+
+    def test_native_column_edit_retains_api_only_keys(self, app):
+        author = {**AUTHOR, "external_metadata": {"source": "author-import"}}
+        created = create(
+            "auscope-data-composite-test", "native-author", author=[author]
+        )
+        user = factories.SysadminWithToken()
+        edit_url = "/auscope-data-composite-test/edit/native-author"
+        page = app.get(edit_url, headers={"Authorization": user["token"]})
+        assert page.status_code == 200
+        assert "author-import" not in page.text
+        name = f"author-1-{ROW_REFERENCE}"
+        match = re.search(rf'name="{name}"\s+value="([0-9a-f]{{64}})"', page.text)
+        assert match
+
+        modified = {**AUTHOR, "author_name": "Edited Author"}
+        flattened = {f"author-2-{key}": value for key, value in modified.items()}
+        flattened[f"author-2-{ROW_REFERENCE}"] = match[1]
+        with app.flask_app.test_request_context(edit_url):
+            call_action(
+                "package_update", id=created["id"], name=created["name"],
+                title=created["title"], **flattened,
+            )
+        stored = model.Package.get(created["id"]).author
+        assert json.loads(stored) == [{**author, "author_name": "Edited Author"}]
 
     def test_required_and_conditional_errors_keep_field_references(self):
         invalid = dict(AUTHOR, author_name="", author_identifier_type="")

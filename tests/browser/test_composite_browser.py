@@ -17,7 +17,12 @@ EDGE = Path(
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     )
 )
-EVIDENCE = Path(__file__).parents[2] / "docs" / "functional-testing-evidence"
+EVIDENCE = Path(
+    os.environ.get(
+        "COMPOSITE_TEST_EVIDENCE",
+        Path(__file__).parents[2] / "docs" / "functional-testing-evidence",
+    )
+)
 
 
 @pytest.fixture(scope="module")
@@ -180,9 +185,21 @@ def test_complete_form_interaction_persistence_and_responsive_layout(
     controls.locator('textarea[name="interaction_controls-1-notes"]').fill(
         "First line\nSecond line"
     )
-    controls.locator('input[name="interaction_controls-1-detail"]').fill(
-        "Unicode \u03a9 & <safe>"
+    detail_text = "Unicode \u03a9 & <safe>"
+    detail = controls.locator(
+        '[data-composite-subfield="detail"] input:not([type=hidden])'
     )
+    detail.fill(detail_text)
+    kind = controls.get_by_label("Control Kind")
+    kind.select_option("Basic")
+    expect(detail).to_be_disabled()
+    assert detail.evaluate("input => !input.willValidate")
+    submitted = detail.evaluate("input => new FormData(input.form).get(input.name)")
+    assert submitted == detail_text
+    kind.select_option("Detailed")
+    expect(detail).to_be_enabled()
+    expect(detail).to_have_value(detail_text)
+    kind.select_option("Basic")
 
     # Force one genuine server-side conditional-validation response.
     alternate.locator(
@@ -234,7 +251,8 @@ def test_complete_form_interaction_persistence_and_responsive_layout(
     ).to_have_count(2)
     expect(
         page.locator('select[name="interaction_controls-1-control_kind"]')
-    ).to_have_value("Detailed")
+    ).to_have_value("Basic")
+    expect(detail).to_have_value(detail_text)
     expect(
         page.locator('textarea[name="interaction_controls-1-notes"]')
     ).to_have_value("First line\nSecond line")

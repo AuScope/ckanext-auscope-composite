@@ -2,15 +2,19 @@
 {% asset 'auscope_composite/auscope-composite-js' %}
 {% asset 'auscope_composite/auscope-composite-css' %}
 
-{% macro render_row(field_dict, row_index, template_row=false) %}
+{% macro render_row(field_dict, row_index) %}
   {% set row_id = 'auscope-composite-' + field.field_name + '-' + row_index|string %}
   {% set collapsed = field.get('collapsed', false) %}
   <fieldset class="auscope-composite__row"
             data-composite-row
             data-row-index="{{ row_index }}">
     <legend class="visually-hidden">
-      {{ h.scheming_language_text(field.label) }} {{ row_index }}
+      {{ h.scheming_language_text(field.label) }} <span data-composite-row-number>{{ row_index }}</span>
     </legend>
+    {% if field_dict.get('auscope-composite-row-reference') %}
+      <input type="hidden" name="{{ field.field_name }}-{{ row_index }}-auscope-composite-row-reference"
+             value="{{ field_dict['auscope-composite-row-reference'] }}">
+    {% endif %}
     <div class="auscope-composite__row-header">
       {% if field.get('collapsible', true) %}
         <button type="button"
@@ -33,6 +37,7 @@
       <button type="button"
               class="btn btn-danger btn-sm auscope-composite__remove"
               data-composite-remove
+              data-remove-label="{{ _('Remove') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }}"
               aria-label="{{ _('Remove') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }} {{ row_index }}">
         <i class="fa fa-minus" aria-hidden="true"></i>
         <span>{{ _('Remove') }}</span>
@@ -155,7 +160,7 @@
 
 {% set is_required = h.scheming_field_required(field) %}
 {% set blank_count = field.get('form_blanks', 1 if is_required else 0) %}
-{% set rows = h.composite_repeating_get_value_dict_list(field.field_name, field.subfields, data, blank_count) %}
+{% set rows = h.auscope_composite_form_rows(field.field_name, field.subfields, data, blank_count) %}
 {% set parent_errors = h.auscope_composite_error_list(errors, field.field_name) %}
 <section class="auscope-composite{% if parent_errors %} has-error{% endif %}"
          data-module="auscope-composite"
@@ -188,7 +193,7 @@
   </div>
 
   <template data-composite-template>
-    {{ render_row({}, '__index__', true) }}
+    {{ render_row({}, '__index__') }}
   </template>
 
   <div class="auscope-composite__actions">

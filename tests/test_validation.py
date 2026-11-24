@@ -5,6 +5,7 @@ import pytest
 from ckanext.auscope_composite.validation import (
     INVALID_INPUT,
     OMITTED,
+    CompositeValidationError,
     first_non_empty,
     parse_flattened,
     process_composite,
@@ -36,7 +37,7 @@ def resolver(name):
         "url": lambda value, context: (
             value
             if not value or value.startswith(("http://", "https://"))
-            else (_ for _ in ()).throw(ValueError("Invalid URL"))
+            else (_ for _ in ()).throw(CompositeValidationError("Invalid URL"))
         ),
     }
     return validators[name]
@@ -152,6 +153,23 @@ def test_required_subfield_error_keeps_row_and_field_reference():
     issue = output.issues[0]
     assert issue.message == "Name 1: Required"
     assert (issue.row, issue.subfield) == (1, "author_name")
+
+
+@pytest.mark.parametrize("empty", ["  ", [], {}])
+def test_empty_containers_and_strings_are_not_present(empty):
+    assert result(value=[{"author_name": empty}]).rows == []
+    assert result(value=[{"author_name": empty, "author_identifier": "123"}]).issues[
+        0
+    ].message == "Name 1: Required"
+
+
+def test_required_field_must_stay_present_after_normalization():
+    output = result(
+        value=[{"name": "discarded by normalizer"}],
+        subfields=[{"field_name": "name", "required": True, "validators": "empty"}],
+        validator_resolver=lambda _name: lambda _value, _context: [],
+    )
+    assert [issue.message for issue in output.issues] == ["name 1: Required"]
 
 
 def test_localised_label_falls_back_to_field_name():

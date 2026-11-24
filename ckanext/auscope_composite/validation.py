@@ -14,6 +14,18 @@ class _Omitted:
 
 OMITTED = _Omitted()
 INVALID_INPUT = "Invalid composite value"
+ROW_REFERENCE = "auscope-composite-row-reference"
+
+
+class CompositeValidationError(ValueError):
+    """An expected, user-correctable validation failure."""
+
+
+class StopValidation(Exception):
+    """End the validator chain without adding an error."""
+
+    def __init__(self, value: Any):
+        self.value = value
 
 
 @dataclass(frozen=True)
@@ -41,6 +53,7 @@ class CompositeResult:
 
 Validator = Callable[[Any, Mapping[str, Any]], Any]
 ValidatorResolver = Callable[[str], Validator]
+RowMetadataResolver = Callable[[str], Mapping[str, Any]]
 
 
 def is_present(value: Any) -> bool:
@@ -48,7 +61,11 @@ def is_present(value: Any) -> bool:
 
     if value is None or value is OMITTED:
         return False
-    return bool(str(value).strip())
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (Mapping, list, tuple)):
+        return bool(value)
+    return True
 
 
 def first_non_empty(value: Any) -> Any:
@@ -214,7 +231,10 @@ def _apply_validators(
         for validator_name in names:
             try:
                 value = resolver(validator_name)(value, context)
-            except Exception as exc:  # adapters convert framework validation errors
+            except StopValidation as stop:
+                value = stop.value
+                break
+            except CompositeValidationError as exc:
                 issues.append(
                     ValidationIssue(
                         f"{subfield_label(definition, row_number)}: {exc}",
@@ -234,6 +254,7 @@ def validate_rows(
     rules: Sequence[Mapping[str, Any]] = (),
     validator_resolver: ValidatorResolver | None = None,
     context: Mapping[str, Any] | None = None,
+    restore_metadata: RowMetadataResolver | None = None,
 ) -> tuple[list[dict[str, Any]], list[ValidationIssue]]:
     """Validate rows, retain transformations, prune empty rows and keep order."""
 
@@ -245,19 +266,28 @@ def validate_rows(
             issues.append(ValidationIssue(INVALID_INPUT, row_number))
             continue
         row = dict(original)
-        if row_is_empty(row, subfields):
+        preserved = {}
+        if restore_metadata is not None and ROW_REFERENCE in row:
+            reference = row.pop(ROW_REFERENCE)
+            try:
+                preserved = restore_metadata(reference)
+            except CompositeValidationError as exc:
+                issues.append(ValidationIssue(str(exc), row_number))
+        if not preserved and row_is_empty(row, subfields):
             continue
-        issues.extend(_required_issues(row, subfields, row_number))
+        required_before = _required_issues(row, subfields, row_number)
+        validator_issues = _apply_validators(
+            row, subfields, row_number, validator_resolver, context or {}
+        )
+        issues.extend(required_before)
+        issues.extend(validator_issues)
+        reported = {issue.subfield for issue in (*required_before, *validator_issues)}
         issues.extend(
-            _apply_validators(
-                row,
-                subfields,
-                row_number,
-                validator_resolver,
-                context or {},
-            )
+            issue for issue in _required_issues(row, subfields, row_number)
+            if issue.subfield not in reported
         )
         issues.extend(_conditional_issues(row, subfields, rules, row_number))
+        row.update(preserved)
         clean_rows.append(row)
     return clean_rows, issues
 
@@ -273,6 +303,7 @@ def process_composite(
     operation: str = "update",
     validator_resolver: ValidatorResolver | None = None,
     context: Mapping[str, Any] | None = None,
+    restore_metadata: RowMetadataResolver | None = None,
 ) -> CompositeResult:
     """Parse, validate and serialise one Composite field.
 
@@ -315,6 +346,7 @@ def process_composite(
         rules=rules,
         validator_resolver=validator_resolver,
         context=context,
+        restore_metadata=restore_metadata if consumed else None,
     )
     issues = parse_issues + validation_issues
     if required and not rows:

@@ -31,6 +31,7 @@ this.ckan.module('auscope-composite', function ($) {
         '[data-composite-row] :input',
         this._onInput
       );
+      this.el[0].addEventListener('invalid', this._onInvalid, true);
 
       this._reindexRows();
       this.el.find('[data-composite-row]').each(
@@ -43,6 +44,7 @@ this.ckan.module('auscope-composite', function ($) {
 
     teardown: function () {
       this.el.off('.auscopeComposite');
+      this.el[0].removeEventListener('invalid', this._onInvalid, true);
     },
 
     _rows: function () {
@@ -84,7 +86,7 @@ this.ckan.module('auscope-composite', function ($) {
 
       var previous = row.prev('[data-composite-row]');
       var next = row.next('[data-composite-row]');
-      row.remove();
+      row.detach();
       this._reindexRows();
       this._updateRemoveButtons();
 
@@ -95,6 +97,7 @@ this.ckan.module('auscope-composite', function ($) {
         this.el.find('[data-composite-add]').trigger('focus');
       }
       this._emit('row-removed', row);
+      row.remove();
     },
 
     _onToggle: function (event) {
@@ -105,6 +108,12 @@ this.ckan.module('auscope-composite', function ($) {
       var expanded = button.attr('aria-expanded') === 'true';
       button.attr('aria-expanded', String(!expanded));
       content.prop('hidden', expanded);
+    },
+
+    _onInvalid: function (event) {
+      var row = $(event.target).closest('[data-composite-row]');
+      row.find('[data-composite-toggle]').first().attr('aria-expanded', 'true');
+      row.find('[data-composite-content]').first().prop('hidden', false);
     },
 
     _onInput: function (event) {
@@ -146,11 +155,11 @@ this.ckan.module('auscope-composite', function ($) {
         var oldIndex = String(row.attr('data-row-index'));
         var newIndex = String(position + 1);
 
-        row.find('[name], [id], [for], [aria-controls], [aria-labelledby]')
+        row.find('[name], [id], [for], [aria-controls], [aria-labelledby], [aria-describedby]')
           .addBack('[id]')
           .each(function () {
             var element = $(this);
-            ['name', 'id', 'for', 'aria-controls', 'aria-labelledby'].forEach(
+            ['name', 'id', 'for', 'aria-controls', 'aria-labelledby', 'aria-describedby'].forEach(
               function (attribute) {
                 if (element.attr(attribute)) {
                   element.attr(
@@ -167,19 +176,21 @@ this.ckan.module('auscope-composite', function ($) {
           });
 
         row.attr('data-row-index', newIndex);
+        row.find('[data-composite-row-number]').first().text(newIndex);
         row.find('[data-composite-row-title]').first().text(
           self.fieldLabel + ' ' + newIndex
         );
         row.find('[data-composite-remove]').attr(
           'aria-label',
-          'Remove ' + self.fieldLabel + ' ' + newIndex
+          row.find('[data-composite-remove]').attr('data-remove-label') + ' ' + newIndex
         );
       });
       this._emit('rows-reindexed', this._rows());
     },
 
     _sourceValue: function (row, fieldName) {
-      var inputs = row.find(':input[name$="-' + fieldName + '"]');
+      var inputs = row.find(':input[name$="-' + fieldName + '"]')
+        .not('[data-composite-retained-value]');
       if (!inputs.length) return '';
       if (inputs.first().is(':checkbox, :radio')) {
         return inputs.filter(':checked').map(function () {
@@ -203,6 +214,33 @@ this.ckan.module('auscope-composite', function ($) {
         var actual = self._sourceValue(row, wrapper.attr('data-show-if-field'));
         var visible = self._matches(actual, wrapper.attr('data-show-if-value'));
         wrapper.prop('hidden', !visible).attr('aria-hidden', String(!visible));
+        self._updateConditionalControls(wrapper, visible);
+      });
+    },
+
+    _updateConditionalControls: function (wrapper, visible) {
+      wrapper.find('[data-composite-retained-value]').remove();
+      wrapper.find('input, select, textarea').each(function () {
+        var input = $(this);
+        var managed = 'data-composite-conditionally-disabled';
+        if (visible) {
+          if (input.is('[' + managed + ']')) {
+            input.prop('disabled', false).removeAttr(managed);
+          }
+          return;
+        }
+        if (input.is(':disabled') && !input.is('[' + managed + ']')) return;
+        input.prop('disabled', true).attr(managed, '');
+
+        var name = input.attr('name');
+        if (!name || input.is(':submit, :reset, :button, :file')) return;
+        if (input.is(':checkbox, :radio') && !input.prop('checked')) return;
+        var values = input.val();
+        if (values == null) return;
+        [].concat(values).forEach(function (value) {
+          $('<input>', {type: 'hidden', name: name, value: value})
+            .attr('data-composite-retained-value', '').appendTo(wrapper);
+        });
       });
     },
 
