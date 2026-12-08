@@ -35,7 +35,7 @@
         </span>
       {% endif %}
       <button type="button"
-              class="btn btn-danger btn-sm auscope-composite__remove"
+              class="btn btn-danger btn-sm auscope-composite__remove auscope-core-action-remove"
               data-composite-remove
               data-remove-label="{{ _('Remove') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }}"
               aria-label="{{ _('Remove') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }} {{ row_index }}">
@@ -167,18 +167,20 @@
          data-module-field-name="{{ field.field_name }}"
          data-module-field-label="{{ h.scheming_language_text(field.get('row_label', field.label)) }}"
          data-module-required="{{ 'true' if is_required else 'false' }}">
-  <div class="auscope-composite__heading">
-    <h3>{{ h.scheming_language_text(field.label) }}</h3>
-    {% if field.help_text %}
-      <p class="help-block">
-        {% if field.get('help_allow_html') %}
-          {{ h.scheming_language_text(field.help_text) | safe }}
-        {% else %}
-          {{ h.scheming_language_text(field.help_text) }}
-        {% endif %}
-      </p>
-    {% endif %}
-  </div>
+  {% if not hide_heading|default(false) or field.help_text %}
+    <div class="auscope-composite__heading">
+      {% if not hide_heading|default(false) %}<h3>{{ h.scheming_language_text(field.label) }}</h3>{% endif %}
+      {% if field.help_text %}
+        <p class="help-block">
+          {% if field.get('help_allow_html') %}
+            {{ h.scheming_language_text(field.help_text) | safe }}
+          {% else %}
+            {{ h.scheming_language_text(field.help_text) }}
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
 
   {% if parent_errors %}
     <div class="auscope-composite__errors" role="alert">
@@ -197,7 +199,7 @@
   </template>
 
   <div class="auscope-composite__actions">
-    <button type="button" class="btn btn-success" data-composite-add>
+    <button type="button" class="btn btn-success auscope-core-action-add" data-composite-add>
       <i class="fa fa-plus" aria-hidden="true"></i>
       <span>{{ _('Add') }} {{ h.scheming_language_text(field.get('row_label', field.label)) }}</span>
     </button>

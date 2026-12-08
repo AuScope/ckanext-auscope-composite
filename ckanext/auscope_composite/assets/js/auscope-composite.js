@@ -117,7 +117,9 @@ this.ckan.module('auscope-composite', function ($) {
     },
 
     _onInput: function (event) {
-      this._updateConditionals($(event.target).closest('[data-composite-row]'));
+      var row = $(event.target).closest('[data-composite-row]');
+      this._updateConditionals(row);
+      if (row.find('[data-composite-title-field]').length) this._updateRowTitle(row);
     },
 
     _clearRow: function (row) {
@@ -177,15 +179,20 @@ this.ckan.module('auscope-composite', function ($) {
 
         row.attr('data-row-index', newIndex);
         row.find('[data-composite-row-number]').first().text(newIndex);
-        row.find('[data-composite-row-title]').first().text(
-          self.fieldLabel + ' ' + newIndex
-        );
+        self._updateRowTitle(row);
         row.find('[data-composite-remove]').attr(
           'aria-label',
           row.find('[data-composite-remove]').attr('data-remove-label') + ' ' + newIndex
         );
       });
       this._emit('rows-reindexed', this._rows());
+    },
+
+    _updateRowTitle: function (row) {
+      var field = row.find('[data-composite-title-field]').first().attr('data-composite-title-field');
+      var value = field ? this._sourceValue(row, field) : '';
+      var fallback = this.fieldLabel + ' ' + row.attr('data-row-index');
+      row.find('[data-composite-row-title]').first().text(value || fallback);
     },
 
     _sourceValue: function (row, fieldName) {
